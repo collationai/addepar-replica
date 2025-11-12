@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Search, ChevronDown, HelpCircle, MoreHorizontal, AlertCircle, Github, ExternalLink, Code } from 'lucide-react';
+import { Search, ChevronDown, HelpCircle, MoreHorizontal, AlertCircle, Github, ExternalLink, Code, Database, ChevronUp, Check, X, Info, Server, Table } from 'lucide-react';
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from 'recharts';
 
 // Fallback sample data for the chart
@@ -87,6 +87,10 @@ export default function Home() {
   // GitHub integration states
   const [githubInfo, setGithubInfo] = useState<any>(null);
   const [showGithubModal, setShowGithubModal] = useState(false);
+
+  // Database diagnostics states
+  const [dbDiagnostics, setDbDiagnostics] = useState<any>(null);
+  const [showDbPanel, setShowDbPanel] = useState(false);
 
   // Fetch data from API
   useEffect(() => {
@@ -175,6 +179,24 @@ export default function Home() {
     }
 
     fetchGithubInfo();
+  }, []);
+
+  // Fetch database diagnostics
+  useEffect(() => {
+    async function fetchDbDiagnostics() {
+      try {
+        const response = await fetch('/api/db-diagnostics');
+        const result = await response.json();
+        setDbDiagnostics(result);
+      } catch (err) {
+        console.error('Error fetching database diagnostics:', err);
+      }
+    }
+
+    fetchDbDiagnostics();
+    // Refresh diagnostics every 30 seconds
+    const interval = setInterval(fetchDbDiagnostics, 30000);
+    return () => clearInterval(interval);
   }, []);
 
   return (
@@ -279,35 +301,170 @@ export default function Home() {
             </button>
           </div>
 
-          {/* Database Status Banner */}
-          {loading && (
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
-              <div className="flex items-center gap-2 text-blue-800">
-                <div className="animate-spin rounded-full h-4 w-4 border-2 border-blue-800 border-t-transparent"></div>
-                <span className="text-sm font-medium">Connecting to PostgreSQL database...</span>
-              </div>
-            </div>
-          )}
-          {!loading && usingDatabase && (
-            <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6">
-              <div className="flex items-center gap-2 text-green-800">
-                <div className="h-2 w-2 bg-green-500 rounded-full"></div>
-                <span className="text-sm font-medium">Connected to PostgreSQL database - Displaying live data</span>
-              </div>
-            </div>
-          )}
-          {!loading && !usingDatabase && (
-            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6">
-              <div className="flex items-start gap-2 text-yellow-800">
-                <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-sm font-medium">Using demo data - Database not connected</p>
-                  {error && <p className="text-xs mt-1">Error: {error}</p>}
-                  <p className="text-xs mt-1">Configure database credentials in .env.local to connect</p>
+          {/* Database Status Panel */}
+          <div className="mb-6">
+            {loading && (
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <div className="flex items-center gap-2 text-blue-800">
+                  <div className="animate-spin rounded-full h-4 w-4 border-2 border-blue-800 border-t-transparent"></div>
+                  <span className="text-sm font-medium">Connecting to PostgreSQL database...</span>
                 </div>
               </div>
-            </div>
-          )}
+            )}
+
+            {!loading && dbDiagnostics && (
+              <div className={`border rounded-lg ${
+                dbDiagnostics.health === 'healthy' ? 'bg-green-50 border-green-200' :
+                dbDiagnostics.health === 'degraded' ? 'bg-yellow-50 border-yellow-200' :
+                'bg-red-50 border-red-200'
+              }`}>
+                <button
+                  onClick={() => setShowDbPanel(!showDbPanel)}
+                  className="w-full p-4 flex items-center justify-between hover:opacity-80 transition-opacity"
+                >
+                  <div className="flex items-center gap-3">
+                    <Database className={`w-5 h-5 ${
+                      dbDiagnostics.health === 'healthy' ? 'text-green-700' :
+                      dbDiagnostics.health === 'degraded' ? 'text-yellow-700' :
+                      'text-red-700'
+                    }`} />
+                    <div className="text-left">
+                      <div className="flex items-center gap-2">
+                        <span className={`text-sm font-medium ${
+                          dbDiagnostics.health === 'healthy' ? 'text-green-800' :
+                          dbDiagnostics.health === 'degraded' ? 'text-yellow-800' :
+                          'text-red-800'
+                        }`}>
+                          {dbDiagnostics.status === 'connected' ? 'Database Connected' : 'Database Connection Issue'}
+                        </span>
+                        <span className={`px-2 py-0.5 text-xs rounded-full ${
+                          dbDiagnostics.health === 'healthy' ? 'bg-green-200 text-green-800' :
+                          dbDiagnostics.health === 'degraded' ? 'bg-yellow-200 text-yellow-800' :
+                          'bg-red-200 text-red-800'
+                        }`}>
+                          {dbDiagnostics.health}
+                        </span>
+                      </div>
+                      <div className={`text-xs mt-1 ${
+                        dbDiagnostics.health === 'healthy' ? 'text-green-700' :
+                        dbDiagnostics.health === 'degraded' ? 'text-yellow-700' :
+                        'text-red-700'
+                      }`}>
+                        {dbDiagnostics.connection.host} · {dbDiagnostics.connection.database}
+                        {dbDiagnostics.errors.length > 0 && ` · ${dbDiagnostics.errors.length} error(s)`}
+                      </div>
+                    </div>
+                  </div>
+                  {showDbPanel ? (
+                    <ChevronUp className="w-5 h-5 text-gray-600" />
+                  ) : (
+                    <ChevronDown className="w-5 h-5 text-gray-600" />
+                  )}
+                </button>
+
+                {showDbPanel && (
+                  <div className="border-t border-gray-200 p-4 space-y-4">
+                    {/* Connection Info */}
+                    <div className="bg-white rounded-lg p-4 shadow-sm">
+                      <div className="flex items-center gap-2 mb-3">
+                        <Server className="w-4 h-4 text-gray-600" />
+                        <h4 className="text-sm font-semibold text-gray-900">Connection Details</h4>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3 text-xs">
+                        <div>
+                          <span className="text-gray-600">Host:</span>
+                          <p className="font-mono text-gray-900 mt-0.5">{dbDiagnostics.connection.host}</p>
+                        </div>
+                        <div>
+                          <span className="text-gray-600">Port:</span>
+                          <p className="font-mono text-gray-900 mt-0.5">{dbDiagnostics.connection.port}</p>
+                        </div>
+                        <div>
+                          <span className="text-gray-600">Database:</span>
+                          <p className="font-mono text-gray-900 mt-0.5">{dbDiagnostics.connection.database}</p>
+                        </div>
+                        <div>
+                          <span className="text-gray-600">User:</span>
+                          <p className="font-mono text-gray-900 mt-0.5">{dbDiagnostics.connection.user}</p>
+                        </div>
+                        <div>
+                          <span className="text-gray-600">SSL:</span>
+                          <p className="font-mono text-gray-900 mt-0.5">{dbDiagnostics.connection.ssl ? 'Enabled' : 'Disabled'}</p>
+                        </div>
+                        {dbDiagnostics.databaseSize && (
+                          <div>
+                            <span className="text-gray-600">Size:</span>
+                            <p className="font-mono text-gray-900 mt-0.5">{dbDiagnostics.databaseSize}</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Tables Used */}
+                    <div className="bg-white rounded-lg p-4 shadow-sm">
+                      <div className="flex items-center gap-2 mb-3">
+                        <Table className="w-4 h-4 text-gray-600" />
+                        <h4 className="text-sm font-semibold text-gray-900">Tables for Calculations</h4>
+                      </div>
+                      <div className="space-y-2">
+                        {dbDiagnostics.queries.expected.map((tableName: string) => {
+                          const tableInfo = dbDiagnostics.queries.found.find((t: any) => t.table === tableName);
+                          const hasError = dbDiagnostics.errors.some((e: any) => e.table === tableName);
+
+                          return (
+                            <div key={tableName} className="flex items-center justify-between text-xs">
+                              <div className="flex items-center gap-2">
+                                {hasError ? (
+                                  <X className="w-4 h-4 text-red-500" />
+                                ) : tableInfo ? (
+                                  <Check className="w-4 h-4 text-green-500" />
+                                ) : (
+                                  <Info className="w-4 h-4 text-gray-400" />
+                                )}
+                                <span className="font-mono text-gray-900">{tableName}</span>
+                              </div>
+                              {tableInfo && (
+                                <span className="text-gray-600">{tableInfo.rowCount} rows</span>
+                              )}
+                              {hasError && (
+                                <span className="text-red-600 text-xs">Not accessible</span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Errors */}
+                    {dbDiagnostics.errors.length > 0 && (
+                      <div className="bg-red-50 rounded-lg p-4 border border-red-200">
+                        <div className="flex items-center gap-2 mb-2">
+                          <AlertCircle className="w-4 h-4 text-red-600" />
+                          <h4 className="text-sm font-semibold text-red-900">Errors ({dbDiagnostics.errors.length})</h4>
+                        </div>
+                        <div className="space-y-2">
+                          {dbDiagnostics.errors.map((error: any, idx: number) => (
+                            <div key={idx} className="text-xs text-red-800">
+                              <span className="font-semibold">{error.type}:</span> {error.message}
+                              {error.table && <span className="font-mono ml-1">({error.table})</span>}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Server Info */}
+                    {dbDiagnostics.serverVersion && (
+                      <div className="text-xs text-gray-600 pt-2 border-t border-gray-200">
+                        <p><span className="font-semibold">Server:</span> {dbDiagnostics.serverVersion}</p>
+                        <p className="mt-1"><span className="font-semibold">Last checked:</span> {new Date(dbDiagnostics.timestamp).toLocaleString()}</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
 
           {/* Form Section */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
