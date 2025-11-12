@@ -1,6 +1,10 @@
+import { config } from 'dotenv';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { getPool } from '../lib/db';
+
+// Load environment variables from .env.local
+config({ path: '.env.local' });
 
 async function setupDatabase() {
   console.log('🚀 Starting database setup...\n');

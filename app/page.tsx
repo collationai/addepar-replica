@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Search, ChevronDown, HelpCircle, MoreHorizontal, AlertCircle } from 'lucide-react';
+import { Search, ChevronDown, HelpCircle, MoreHorizontal, AlertCircle, Github, ExternalLink, Code } from 'lucide-react';
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from 'recharts';
 
 // Fallback sample data for the chart
@@ -84,6 +84,10 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [usingDatabase, setUsingDatabase] = useState(false);
 
+  // GitHub integration states
+  const [githubInfo, setGithubInfo] = useState<any>(null);
+  const [showGithubModal, setShowGithubModal] = useState(false);
+
   // Fetch data from API
   useEffect(() => {
     async function fetchData() {
@@ -156,6 +160,23 @@ export default function Home() {
     fetchData();
   }, []);
 
+  // Fetch GitHub repository info
+  useEffect(() => {
+    async function fetchGithubInfo() {
+      try {
+        const response = await fetch('/api/github-info');
+        const result = await response.json();
+        if (result.success) {
+          setGithubInfo(result);
+        }
+      } catch (err) {
+        console.error('Error fetching GitHub info:', err);
+      }
+    }
+
+    fetchGithubInfo();
+  }, []);
+
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Top Navigation */}
@@ -171,9 +192,20 @@ export default function Home() {
             <a href="#" className="text-white border-b-2 border-emerald-500 pb-3 -mb-3">Models</a>
           </nav>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-gray-300">jhk_sinan@example.com</span>
-          <ChevronDown className="w-4 h-4 text-gray-300" />
+        <div className="flex items-center gap-4">
+          {githubInfo?.hasRepo && (
+            <button
+              onClick={() => setShowGithubModal(true)}
+              className="flex items-center gap-2 px-3 py-1.5 bg-gray-800 hover:bg-gray-700 rounded text-sm transition-colors"
+            >
+              <Code className="w-4 h-4" />
+              <span>View Code</span>
+            </button>
+          )}
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-gray-300">jhk_sinan@example.com</span>
+            <ChevronDown className="w-4 h-4 text-gray-300" />
+          </div>
         </div>
       </header>
 
@@ -518,6 +550,119 @@ export default function Home() {
           </div>
         </main>
       </div>
+
+      {/* GitHub Repository Modal */}
+      {showGithubModal && githubInfo?.hasRepo && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onClick={() => setShowGithubModal(false)}>
+          <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full mx-4" onClick={(e) => e.stopPropagation()}>
+            <div className="p-6 border-b border-gray-200">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <Github className="w-6 h-6 text-gray-900" />
+                  <h2 className="text-xl font-semibold text-gray-900">GitHub Repository</h2>
+                </div>
+                <button
+                  onClick={() => setShowGithubModal(false)}
+                  className="text-gray-400 hover:text-gray-600"
+                >
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <div className="bg-gray-50 rounded-lg p-4">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-sm text-gray-600 mb-1">Repository</p>
+                    <p className="text-lg font-semibold text-gray-900">{githubInfo.repository.fullName}</p>
+                    {githubInfo.repository.description && (
+                      <p className="text-sm text-gray-600 mt-2">{githubInfo.repository.description}</p>
+                    )}
+                  </div>
+                  {githubInfo.repository.visibility && (
+                    <span className={`px-2 py-1 text-xs font-medium rounded ${
+                      githubInfo.repository.visibility === 'public'
+                        ? 'bg-green-100 text-green-800'
+                        : 'bg-gray-200 text-gray-800'
+                    }`}>
+                      {githubInfo.repository.visibility}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {githubInfo.commit && (
+                <div className="bg-gray-50 rounded-lg p-4">
+                  <p className="text-sm text-gray-600 mb-2">Latest Commit</p>
+                  <div className="flex items-start gap-3">
+                    <code className="px-2 py-1 bg-gray-200 text-xs font-mono rounded">{githubInfo.commit.hash}</code>
+                    <div className="flex-1">
+                      <p className="text-sm text-gray-900">{githubInfo.commit.message}</p>
+                      <p className="text-xs text-gray-500 mt-1">{new Date(githubInfo.commit.date).toLocaleString()}</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="pt-4 space-y-2">
+                <a
+                  href={githubInfo.links.repo}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center gap-2 w-full px-4 py-2.5 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors"
+                >
+                  <Github className="w-5 h-5" />
+                  <span>View Repository</span>
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <a
+                    href={githubInfo.links.code}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-1 px-3 py-2 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 transition-colors text-sm"
+                  >
+                    <Code className="w-4 h-4" />
+                    <span>Code</span>
+                  </a>
+                  <a
+                    href={githubInfo.links.commits}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-1 px-3 py-2 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 transition-colors text-sm"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                    </svg>
+                    <span>Commits</span>
+                  </a>
+                  <a
+                    href={githubInfo.links.issues}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-1 px-3 py-2 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 transition-colors text-sm"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                    <span>Issues</span>
+                  </a>
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-gray-200">
+                <p className="text-xs text-gray-500 text-center">
+                  This code was generated with AI-assisted development (vibe-coding)
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
