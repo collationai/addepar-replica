@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "setup-db": "tsx scripts/setup-db.ts"
+    "setup-db": "tsx scripts/setup-db.ts",
+    "push-to-github": "bash scripts/push-to-github.sh"
   },
   "dependencies": {
     "@types/pg": "^8.15.6",
