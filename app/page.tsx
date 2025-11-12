@@ -1,65 +1,523 @@
-import Image from "next/image";
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Search, ChevronDown, HelpCircle, MoreHorizontal, AlertCircle } from 'lucide-react';
+import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from 'recharts';
+
+// Fallback sample data for the chart
+const fallbackChartData = [
+  { year: 'Year 1', capitalCall: -15, distribution: 0, netValue: -15 },
+  { year: 'Year 2', capitalCall: -18, distribution: 0, netValue: -20 },
+  { year: 'Year 3', capitalCall: -12, distribution: 0, netValue: -25 },
+  { year: 'Year 4', capitalCall: -10, distribution: 0, netValue: -28 },
+  { year: 'Year 5', capitalCall: 0, distribution: 5, netValue: -25 },
+  { year: 'Year 6', capitalCall: 0, distribution: 10, netValue: -20 },
+  { year: 'Year 7', capitalCall: 0, distribution: 15, netValue: -10 },
+  { year: 'Year 8', capitalCall: 0, distribution: 18, netValue: 0 },
+  { year: 'Year 9', capitalCall: 0, distribution: 20, netValue: 15 },
+  { year: 'Year 10', capitalCall: 0, distribution: 22, netValue: 30 },
+  { year: 'Year 11', capitalCall: 0, distribution: 18, netValue: 42 },
+  { year: 'Year 12', capitalCall: 0, distribution: 15, netValue: 52 },
+  { year: 'Year 13', capitalCall: 0, distribution: 12, netValue: 60 },
+  { year: 'Year 14', capitalCall: 0, distribution: 5, netValue: 62 },
+  { year: 'Year 15', capitalCall: 0, distribution: 3, netValue: 63 },
+];
+
+// Fallback capital call data
+const fallbackCapitalCallData = [
+  { year: 'Y1', value: '15 %' },
+  { year: 'Y2', value: '18.9 %' },
+  { year: 'Y3', value: '18.21 %' },
+  { year: 'Y4', value: '13.89 %' },
+  { year: 'Y5', value: '10.15 %' },
+  { year: 'Y6', value: '3.86 %' },
+  { year: 'Y7', value: '1.41 %' },
+  { year: 'Y8', value: '1.50 %' },
+  { year: 'Y9', value: '1.82 %' },
+  { year: 'Y10', value: '0.41 %' },
+  { year: 'Y11', value: '0.85 %' },
+  { year: 'Y12', value: '0.77 %' },
+  { year: 'Y13', value: '0.12 %' },
+  { year: 'Y14', value: '0.63 %' },
+  { year: 'Y15', value: '0 %' },
+];
+
+// Fallback distribution data
+const fallbackDistributionData = [
+  { year: 'Y1', value: '0 %' },
+  { year: 'Y2', value: '0 %' },
+  { year: 'Y3', value: '1.97 %' },
+  { year: 'Y4', value: '4.49 %' },
+  { year: 'Y5', value: '11.58 %' },
+  { year: 'Y6', value: '10.77 %' },
+  { year: 'Y7', value: '10.7 %' },
+  { year: 'Y8', value: '18.85 %' },
+  { year: 'Y9', value: '23.02 %' },
+  { year: 'Y10', value: '26.1 %' },
+  { year: 'Y11', value: '23.02 %' },
+  { year: 'Y12', value: '16.47 %' },
+  { year: 'Y13', value: '13.53 %' },
+  { year: 'Y14', value: '6.74 %' },
+  { year: 'Y15', value: '4.85 %' },
+];
 
 export default function Home() {
+  const [scenarioName, setScenarioName] = useState('Buyout');
+  const [cashFlowBehavior, setCashFlowBehavior] = useState('Dynamic');
+  const [assetClass, setAssetClass] = useState('Private Equity');
+  const [size, setSize] = useState('All');
+  const [vintageYear, setVintageYear] = useState('All');
+  const [region, setRegion] = useState('All');
+  const [percentile, setPercentile] = useState('50th Percentile');
+  const [strategy, setStrategy] = useState('Buyout');
+
+  // Data from database
+  const [chartData, setChartData] = useState(fallbackChartData);
+  const [capitalCallData, setCapitalCallData] = useState(fallbackCapitalCallData);
+  const [distributionData, setDistributionData] = useState(fallbackDistributionData);
+  const [expectedMoic, setExpectedMoic] = useState(1.86);
+  const [expectedIrr, setExpectedIrr] = useState(11.66);
+  const [sampleSize, setSampleSize] = useState(1150);
+
+  // Loading and error states
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [usingDatabase, setUsingDatabase] = useState(false);
+
+  // Fetch data from API
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        setLoading(true);
+        setError(null);
+
+        const response = await fetch('/api/projections?scenario=buyout');
+        const result = await response.json();
+
+        if (result.success && result.data) {
+          setUsingDatabase(true);
+
+          // Transform chart data from database format
+          if (result.data.chartData && result.data.chartData.length > 0) {
+            const transformedChartData = result.data.chartData.map((row: any) => ({
+              year: row.year_label,
+              capitalCall: parseFloat(row.capital_call),
+              distribution: parseFloat(row.distribution),
+              netValue: parseFloat(row.net_value),
+            }));
+            setChartData(transformedChartData);
+          }
+
+          // Transform capital call data
+          if (result.data.capitalCallData && result.data.capitalCallData.length > 0) {
+            const transformedCapitalCall = result.data.capitalCallData.map((row: any) => ({
+              year: row.year_label,
+              value: `${parseFloat(row.percentage)} %`,
+            }));
+            setCapitalCallData(transformedCapitalCall);
+          }
+
+          // Transform distribution data
+          if (result.data.distributionData && result.data.distributionData.length > 0) {
+            const transformedDistribution = result.data.distributionData.map((row: any) => ({
+              year: row.year_label,
+              value: `${parseFloat(row.percentage)} %`,
+            }));
+            setDistributionData(transformedDistribution);
+          }
+
+          // Set metadata
+          if (result.data.metadata) {
+            const meta = result.data.metadata;
+            if (meta.cash_flow_behavior) setCashFlowBehavior(meta.cash_flow_behavior);
+            if (meta.asset_class) setAssetClass(meta.asset_class);
+            if (meta.size) setSize(meta.size);
+            if (meta.vintage_year) setVintageYear(meta.vintage_year);
+            if (meta.region) setRegion(meta.region);
+            if (meta.percentile) setPercentile(meta.percentile);
+            if (meta.strategy) setStrategy(meta.strategy);
+            if (meta.expected_moic) setExpectedMoic(parseFloat(meta.expected_moic));
+            if (meta.expected_irr) setExpectedIrr(parseFloat(meta.expected_irr));
+            if (meta.sample_size) setSampleSize(parseInt(meta.sample_size));
+          }
+        } else {
+          setUsingDatabase(false);
+          setError(result.error || 'Failed to fetch data from database');
+        }
+      } catch (err) {
+        setUsingDatabase(false);
+        setError(err instanceof Error ? err.message : 'Failed to connect to database');
+        console.error('Error fetching data:', err);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchData();
+  }, []);
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="min-h-screen bg-gray-50">
+      {/* Top Navigation */}
+      <header className="bg-[#1a1a1a] text-white px-6 py-3 flex items-center justify-between">
+        <div className="flex items-center gap-8">
+          <div className="flex items-center gap-2">
+            <div className="w-6 h-6 bg-white rounded"></div>
+            <span className="font-semibold text-sm">ADDEPAR</span>
+          </div>
+          <nav className="flex gap-6 text-sm">
+            <a href="#" className="text-gray-300 hover:text-white">NAVIGATOR</a>
+            <a href="#" className="text-gray-300 hover:text-white">Projections</a>
+            <a href="#" className="text-white border-b-2 border-emerald-500 pb-3 -mb-3">Models</a>
+          </nav>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-gray-300">jhk_sinan@example.com</span>
+          <ChevronDown className="w-4 h-4 text-gray-300" />
         </div>
-      </main>
+      </header>
+
+      {/* Sub Navigation */}
+      <div className="bg-white border-b border-gray-200 px-6 py-3">
+        <nav className="flex gap-6 text-sm">
+          <a href="#" className="text-gray-900 font-medium border-b-2 border-emerald-500 pb-3 -mb-3">Scenarios</a>
+          <a href="#" className="text-gray-600 hover:text-gray-900">Assumptions</a>
+          <a href="#" className="text-gray-600 hover:text-gray-900">Strategic Targets</a>
+          <a href="#" className="text-gray-600 hover:text-gray-900">Pacing</a>
+        </nav>
+      </div>
+
+      <div className="flex">
+        {/* Left Sidebar */}
+        <aside className="w-64 bg-white border-r border-gray-200 p-4 min-h-[calc(100vh-120px)]">
+          <div className="mb-4">
+            <label className="text-xs text-gray-600 mb-1 block">Data source</label>
+            <select className="w-full px-3 py-2 border border-gray-300 rounded text-sm">
+              <option>Addepar</option>
+            </select>
+          </div>
+
+          <div className="text-xs text-blue-600 mb-4">
+            <a href="#" className="hover:underline">See help article for factsheets</a>
+          </div>
+
+          <div className="mb-2">
+            <div className="flex items-center gap-2 mb-2">
+              <Search className="w-4 h-4 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Search"
+                className="flex-1 text-sm outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <div className="px-2 py-2 bg-emerald-50 text-emerald-800 rounded text-sm font-medium">
+              Buyout
+            </div>
+            <div className="px-2 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded cursor-pointer">
+              Large Buyout - US
+            </div>
+            <div className="px-2 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded cursor-pointer">
+              VC Early Stage - US
+            </div>
+            <div className="px-2 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded cursor-pointer">
+              Buyout Small 25% - US
+            </div>
+          </div>
+
+          <button className="mt-4 text-sm text-blue-600 hover:underline">
+            + Add new assumption
+          </button>
+        </aside>
+
+        {/* Main Content */}
+        <main className="flex-1 p-6">
+          {/* Tabs */}
+          <div className="flex gap-6 mb-6 text-sm border-b border-gray-200">
+            <button className="pb-2 border-b-2 border-emerald-500 text-gray-900 font-medium">
+              Custom
+            </button>
+            <button className="pb-2 text-gray-600 hover:text-gray-900">
+              Private funds
+            </button>
+            <button className="pb-2 text-gray-600 hover:text-gray-900">
+              Public markets
+            </button>
+          </div>
+
+          {/* Database Status Banner */}
+          {loading && (
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+              <div className="flex items-center gap-2 text-blue-800">
+                <div className="animate-spin rounded-full h-4 w-4 border-2 border-blue-800 border-t-transparent"></div>
+                <span className="text-sm font-medium">Connecting to PostgreSQL database...</span>
+              </div>
+            </div>
+          )}
+          {!loading && usingDatabase && (
+            <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6">
+              <div className="flex items-center gap-2 text-green-800">
+                <div className="h-2 w-2 bg-green-500 rounded-full"></div>
+                <span className="text-sm font-medium">Connected to PostgreSQL database - Displaying live data</span>
+              </div>
+            </div>
+          )}
+          {!loading && !usingDatabase && (
+            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6">
+              <div className="flex items-start gap-2 text-yellow-800">
+                <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-medium">Using demo data - Database not connected</p>
+                  {error && <p className="text-xs mt-1">Error: {error}</p>}
+                  <p className="text-xs mt-1">Configure database credentials in .env.local to connect</p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Form Section */}
+          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
+            <div className="mb-6">
+              <input
+                type="text"
+                value={scenarioName}
+                onChange={(e) => setScenarioName(e.target.value)}
+                className="text-sm px-3 py-2 border border-gray-300 rounded w-full max-w-2xl"
+              />
+            </div>
+
+            <div className="flex justify-between items-start mb-6">
+              <h3 className="text-sm font-semibold text-gray-900">ASSUMPTION DETAILS</h3>
+              <div className="flex gap-2">
+                <button className="px-4 py-2 text-sm text-gray-600 hover:text-gray-900">
+                  Cancel
+                </button>
+                <button className="px-4 py-2 text-sm bg-emerald-600 text-white rounded hover:bg-emerald-700">
+                  Save
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-4 gap-6 mb-6">
+              <div>
+                <label className="text-xs text-gray-600 mb-1 flex items-center gap-1">
+                  <input type="radio" name="behavior" checked readOnly />
+                  <span>Cash flow behavior logic</span>
+                </label>
+                <select
+                  value={cashFlowBehavior}
+                  onChange={(e) => setCashFlowBehavior(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded text-sm mt-1"
+                >
+                  <option>Dynamic</option>
+                  <option>Static</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs text-gray-600 mb-1 block">Asset class</label>
+                <select
+                  value={assetClass}
+                  onChange={(e) => setAssetClass(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded text-sm mt-1"
+                >
+                  <option>Private Equity</option>
+                  <option>Real Estate</option>
+                  <option>Venture Capital</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs text-gray-600 mb-1 block">Region</label>
+                <select
+                  value={region}
+                  onChange={(e) => setRegion(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded text-sm mt-1"
+                >
+                  <option>All</option>
+                  <option>US</option>
+                  <option>Europe</option>
+                  <option>Asia</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs text-gray-600 mb-1 block">Strategy</label>
+                <select
+                  value={strategy}
+                  onChange={(e) => setStrategy(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded text-sm mt-1"
+                >
+                  <option>Buyout</option>
+                  <option>Growth</option>
+                  <option>Venture</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-4 gap-6">
+              <div>
+                <label className="text-xs text-gray-600 mb-1 block">Size</label>
+                <select
+                  value={size}
+                  onChange={(e) => setSize(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded text-sm mt-1"
+                >
+                  <option>All</option>
+                  <option>Small</option>
+                  <option>Medium</option>
+                  <option>Large</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs text-gray-600 mb-1 block">Vintage year</label>
+                <select
+                  value={vintageYear}
+                  onChange={(e) => setVintageYear(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded text-sm mt-1"
+                >
+                  <option>All</option>
+                  <option>2020-2024</option>
+                  <option>2015-2019</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs text-gray-600 mb-1 block">Percentile</label>
+                <select
+                  value={percentile}
+                  onChange={(e) => setPercentile(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded text-sm mt-1"
+                >
+                  <option>50th Percentile</option>
+                  <option>25th Percentile</option>
+                  <option>75th Percentile</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Expected MOIC */}
+            <div className="mt-6 flex items-center gap-2 text-sm">
+              <span className="text-gray-700">Expected MOIC:</span>
+              <span className="font-semibold">{expectedMoic}</span>
+              <span className="text-gray-500">| Expected IRR:</span>
+              <span className="font-semibold">{expectedIrr}%</span>
+              <HelpCircle className="w-4 h-4 text-gray-400" />
+              <span className="ml-auto text-gray-700">Sample Size:</span>
+              <span className="font-semibold">{sampleSize} funds</span>
+            </div>
+          </div>
+
+          {/* Chart Section */}
+          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
+            <div className="mb-4">
+              <ResponsiveContainer width="100%" height={350}>
+                <ComposedChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                  <XAxis
+                    dataKey="year"
+                    tick={{ fontSize: 12, fill: '#6b7280' }}
+                    axisLine={{ stroke: '#e5e7eb' }}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 12, fill: '#6b7280' }}
+                    axisLine={{ stroke: '#e5e7eb' }}
+                    tickFormatter={(value) => `${value}%`}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#fff',
+                      border: '1px solid #e5e7eb',
+                      borderRadius: '6px',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <Legend
+                    wrapperStyle={{ fontSize: '12px' }}
+                    iconType="circle"
+                  />
+                  <Bar dataKey="capitalCall" fill="#7c3aed" name="Capital call" />
+                  <Bar dataKey="distribution" fill="#10b981" name="Distribution" />
+                  <Line
+                    type="monotone"
+                    dataKey="netValue"
+                    stroke="#ef4444"
+                    strokeWidth={2}
+                    dot={false}
+                    name="Net IRR evolution"
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Data Tables */}
+          <div className="grid grid-cols-2 gap-6">
+            {/* Capital Call Table */}
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-sm font-semibold text-gray-900">
+                  Capital call (Total: 100.00%)
+                </h3>
+                <HelpCircle className="w-4 h-4 text-gray-400" />
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <tbody>
+                    <tr className="border-b border-gray-200">
+                      {capitalCallData.map((item, idx) => (
+                        <td key={idx} className="px-2 py-2 text-center font-medium text-gray-900">
+                          {item.year}
+                        </td>
+                      ))}
+                    </tr>
+                    <tr>
+                      {capitalCallData.map((item, idx) => (
+                        <td key={idx} className="px-2 py-2 text-center text-gray-600">
+                          {item.value}
+                        </td>
+                      ))}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Distribution Table */}
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-sm font-semibold text-gray-900">
+                  Distribution (Total: 185.08%)
+                </h3>
+                <HelpCircle className="w-4 h-4 text-gray-400" />
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <tbody>
+                    <tr className="border-b border-gray-200">
+                      {distributionData.map((item, idx) => (
+                        <td key={idx} className="px-2 py-2 text-center font-medium text-gray-900">
+                          {item.year}
+                        </td>
+                      ))}
+                    </tr>
+                    <tr>
+                      {distributionData.map((item, idx) => (
+                        <td key={idx} className="px-2 py-2 text-center text-gray-600">
+                          {item.value}
+                        </td>
+                      ))}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
     </div>
   );
 }
